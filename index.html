@@ -1,0 +1,212 @@
+<html>
+<head>
+  <title>Weather Report</title>
+
+
+  <style>
+    :root{
+      --bg:#0f172a; --card:#0b1220; --muted:#94a3b8; --accent:#06b6d4; --green:#22c55e;
+      --glass: rgba(255,255,255,0.02);
+    }
+    *{box-sizing:border-box}
+    body{margin:0; font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,'Helvetica Neue',Arial; background:linear-gradient(180deg,var(--bg),#021027 60%); color:#e6eef8; min-height:100vh;}
+
+    .app{
+      position:fixed; bottom:20px; left:20px;
+      width:700px;
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border-radius:14px; 
+      padding:14px; box-shadow:0 8px 30px rgba(2,6,23,0.7); backdrop-filter: blur(6px); 
+      display:flex; flex-direction:column; gap:12px; font-size:14px;
+    }
+
+    header.app-head{display:flex; justify-content:space-between; align-items:center}
+    header h1{font-size:16px; margin:0}
+
+    .controls{display:flex; gap:6px; align-items:center}
+    .search{flex:1; display:flex; gap:6px; align-items:center; background:var(--glass); padding:6px; border-radius:8px; border:1px solid rgba(255,255,255,0.03);}
+    .search input{background:transparent; border:0; outline:none; color:inherit; width:100%; font-size:13px}
+    .btn{background:transparent; border:1px solid rgba(255,255,255,0.06); color:inherit; padding:6px 8px; border-radius:8px; cursor:pointer; font-size:12px}
+    .btn.primary{background:linear-gradient(90deg,var(--accent),#7c3aed); border:0}
+
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); padding:12px; border-radius:12px; border:1px solid rgba(255,255,255,0.03)}
+
+    .main-weather{display:flex; gap:10px; align-items:center}
+    .weather-icon{width:64px; height:64px; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border-radius:10px}
+    .weather-icon img{max-width:100%; max-height:100%}
+    .temp{font-size:26px; font-weight:700}
+    .cond{color:var(--muted); font-size:12px}
+
+    .meta-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin-top:8px}
+    .meta{background:rgba(255,255,255,0.01); padding:6px; border-radius:8px; font-size:12px}
+    .muted{color:var(--muted); font-size:11px}
+
+    .side{display:flex; flex-direction:column; gap:8px}
+    .small-card{padding:8px; border-radius:10px; background:rgba(255,255,255,0.01); border:1px solid rgba(255,255,255,0.03)}
+    .aqi{font-weight:700; font-size:16px; margin-top:4px}
+
+    #unitToggle {
+      background: var(--green);
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size:12px;
+    }
+
+    .loader{width:14px; height:14px; border-radius:50%; border:2px solid rgba(255,255,255,0.12); border-top-color:var(--accent); animation:spin 1s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="appRoot">
+    <header class="app-head">
+      <h1>Weather Reports</h1>
+      <div class="controls">
+        <div class="search">
+          <input id="searchInput" placeholder="Search Region ">
+          <button id="locBtn" title="Use my location">Enable📍</button>
+        </div>
+        <button id="unitToggle">°C</button>
+      </div>
+    </header>
+
+    <div class="main-grid">
+      <section class="card" id="weatherCard">
+        <div class="main-weather" id="mainWeather">
+          <div class="weather-icon" id="iconWrap"></div>
+          <div>
+            <div class="temp" id="temp">--°</div>
+            <div class="cond" id="condition">Search for weather</div>
+            <div class="muted" id="loc">—</div>
+          </div>
+        </div>
+
+        <div class="meta-grid">
+          <div class="meta"><div class="muted">Feels like</div><div id="feels">--°</div></div>
+          <div class="meta"><div class="muted">Humidity</div><div id="humidity">--%</div></div>
+          <div class="meta"><div class="muted">Wind</div><div id="wind">-- KPH</div></div>
+          <div class="meta"><div class="muted">Local time</div><div id="localtime">--</div></div>
+        </div>
+      </section>
+
+      <aside class="side">
+        <div class="small-card card" id="aqCard">
+          <div class="muted">Air Quality Index (AQI)</div>
+          <div><div class="aqi" id="aqiVal">—</div><div class="muted" id="aqDesc">—</div></div>
+        </div>
+
+        <div class="small-card card"><div class="muted">Additional Info:</div><div style="margin-top:4px;font-size:12px;" id="extraInfo">No data</div></div>
+
+        <div class="small-card card"><strong>@Urvi Pal</strong></div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const BASE = 'http://api.weatherapi.com/v1/current.json';
+    const KEY = '5915b0e40854404188a95848251709';
+
+    const searchInput = document.getElementById('searchInput');
+    const locBtn = document.getElementById('locBtn');
+    const unitToggle = document.getElementById('unitToggle');
+    const tempEl = document.getElementById('temp');
+    const conditionEl = document.getElementById('condition');
+    const iconWrap = document.getElementById('iconWrap');
+    const locEl = document.getElementById('loc');
+    const feelsEl = document.getElementById('feels');
+    const humidityEl = document.getElementById('humidity');
+    const windEl = document.getElementById('wind');
+    const localtimeEl = document.getElementById('localtime');
+    const aqiVal = document.getElementById('aqiVal');
+    const aqDesc = document.getElementById('aqDesc');
+    const extraInfo = document.getElementById('extraInfo');
+
+    let unit = 'C'; 
+    let lastData = null;
+
+    function setLoading(isLoading){
+      if(isLoading){
+        iconWrap.innerHTML = '<div class="loader"></div>';
+        conditionEl.textContent = 'Loading...';
+      }
+    }
+
+    function showError(msg){
+      iconWrap.innerHTML = '';
+      conditionEl.textContent = 'Error: ' + msg;
+      tempEl.textContent = '--°';
+      locEl.textContent = '--';
+      aqiVal.textContent = '—';
+      aqDesc.textContent = '—';
+      extraInfo.textContent = '';
+    }
+
+    async function fetchWeather(q){
+      try{
+        setLoading(true);
+        const url = `${BASE}?key=${KEY}&q=${encodeURIComponent(q)}&aqi=yes`;
+        const res = await fetch(url);
+        if(!res.ok){ throw new Error(res.status); }
+        const data = await res.json();
+        lastData = data;
+        renderWeather(data);
+      }catch(err){ showError(err.message); }
+    }
+
+    function renderWeather(data){
+      const cond = data.current.condition.text;
+      const iconUrl = data.current.condition.icon;
+      iconWrap.innerHTML = '';
+      const img = document.createElement('img');
+      img.src = iconUrl.startsWith('http') ? iconUrl : 'https:' + iconUrl;
+      img.alt = cond;
+      iconWrap.appendChild(img);
+
+      conditionEl.textContent = cond;
+      locEl.textContent = `${data.location.name}, ${data.location.region || data.location.country}`;
+
+      const tC = data.current.temp_c;
+      const tF = data.current.temp_f;
+      tempEl.textContent = unit === 'C' ? Math.round(tC) + '°C' : Math.round(tF) + '°F';
+      feelsEl.textContent = unit === 'C' ? data.current.feelslike_c + '°C' : data.current.feelslike_f + '°F';
+
+      humidityEl.textContent = data.current.humidity + '%';
+      windEl.textContent = data.current.wind_kph + ' KPH';
+
+      const [date, time] = data.location.localtime.split(" ");
+      localtimeEl.innerHTML = `${date}<br>${time}`;
+
+      if(data.current.air_quality){
+        const idx = data.current.air_quality['us-epa-index'];
+        if(idx){
+          aqiVal.textContent = idx;
+          const desc = ['Good','Moderate','Unhealthy for Sensitive','Unhealthy','Very Unhealthy','Hazardous'][idx-1] || '—';
+          aqDesc.textContent = desc;
+        }
+      }
+
+      extraInfo.innerHTML = `
+        Cloud cover: ${data.current.cloud}% <br>
+        UV: ${data.current.uv} <br>
+        Visibility: ${data.current.vis_km} km
+      `;
+    }
+    searchInput.addEventListener('keyup', (e)=>{ if(e.key === 'Enter') fetchWeather(searchInput.value.trim()); });
+    unitToggle.addEventListener('click', ()=>{ unit = unit==='C'?'F':'C'; unitToggle.textContent = unit==='C'?'°C':'°F'; if(lastData) renderWeather(lastData); });
+    locBtn.addEventListener('click', ()=>{ if(navigator.geolocation){ navigator.geolocation.getCurrentPosition((pos)=>{ fetchWeather(`${pos.coords.latitude},${pos.coords.longitude}`); }); }});
+
+    fetchWeather('India');
+  </script>
+</body>
+</html>
